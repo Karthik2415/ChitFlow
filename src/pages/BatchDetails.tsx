@@ -9,6 +9,7 @@ import {
   Phone,
   Search,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import {
   MEMBERS_PER_BATCH,
@@ -19,6 +20,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import {
   completeBatch,
+  deleteChitBatch,
   subscribeBatch,
   subscribeBatchMembers,
   updateBatchCurrentMonth,
@@ -68,6 +70,9 @@ export function BatchDetails() {
   // TODO: DEV ONLY — remove after finishing the project.
   const [devPayOpen, setDevPayOpen] = useState(false);
   const [devPaying, setDevPaying] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const unsubBatch = subscribeBatch(
@@ -265,6 +270,33 @@ export function BatchDetails() {
     }
   };
 
+  const handleDeleteBatch = async () => {
+    if (!admin || !batch) return;
+    const label = getBatchLabel(batch);
+    setDeleting(true);
+    try {
+      await deleteChitBatch({
+        schemeId,
+        schemeName: batch.schemeName,
+        batchId,
+        batchLabel: label,
+        reason: deleteReason,
+        adminUid: admin.uid,
+        adminEmail: admin.email,
+      });
+      showToast(`${label} deleted.`);
+      setDeleteOpen(false);
+      navigate(`/schemes/${schemeId}`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to delete batch.',
+        'error'
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <AppShell title="Batch Dashboard">
@@ -322,6 +354,15 @@ export function BatchDetails() {
               >
                 <CheckCircle2 className="w-4 h-4 text-[#24734d]" />
                 Complete Batch
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteOpen(true)}
+                className="min-h-[44px] px-4 rounded-xl bg-[#fff0ef] hover:bg-[#ffe3e1] text-[#a43c36] text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete Batch
               </button>
             </>
           )}
@@ -600,6 +641,36 @@ export function BatchDetails() {
       </ConfirmModal>
 
       {/* Complete Batch Modal */}
+      <ConfirmModal
+        open={deleteOpen}
+        title={`Delete ${getBatchLabel(batch)}?`}
+        subtitle="This permanently deletes the batch, its members, and its payment records."
+        confirmLabel="Confirm Delete"
+        loading={deleting}
+        onConfirm={handleDeleteBatch}
+        onCancel={() => !deleting && setDeleteOpen(false)}
+      >
+        <div className="space-y-3">
+          <div className="rounded-xl bg-[#fff0ef] border border-[#f4c7c3] p-3 text-[12px] text-[#a43c36] font-semibold">
+            Warning: This action cannot be undone. An audit log entry will be
+            preserved in Transactions.
+          </div>
+          <div>
+            <label className="cf-label" htmlFor="delete-reason">
+              Reason (Optional)
+            </label>
+            <textarea
+              id="delete-reason"
+              rows={2}
+              className="cf-input !h-auto"
+              placeholder="e.g. Created by mistake / test batch"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+            />
+          </div>
+        </div>
+      </ConfirmModal>
+
       <ConfirmModal
         open={completeOpen}
         title={`Complete ${getBatchLabel(batch)}?`}

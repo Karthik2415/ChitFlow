@@ -2,6 +2,7 @@ import {
   collection,
   collectionGroup,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -771,4 +772,79 @@ export async function queryRecentAuditLogsByBatch(batchId: string): Promise<Audi
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AuditLogEvent);
+}
+
+export async function deleteChitBatch(params: {
+  schemeId: string;
+  schemeName: string;
+  batchId: string;
+  batchLabel: string;
+  reason?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized');
+  const { schemeId, schemeName, batchId, batchLabel, reason, adminUid, adminEmail } = params;
+
+  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
+  const batchSnap = await getDoc(batchRef);
+  if (!batchSnap.exists()) {
+    throw new Error('Batch not found.');
+  }
+  const batchData = batchSnap.data() as ChitBatch;
+  if (batchData.status === 'Completed') {
+    throw new Error('Completed batches are read-only and cannot be deleted.');
+  }
+
+  const membersSnap = await getDocs(
+    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
+  );
+
+  // Collect all subcollection refs to delete
+  const refsToDelete = [];
+  for (const mDoc of membersSnap.docs) {
+    for (const sub of ['payments', 'distributionRequests', 'distributions'] as const) {
+      const subSnap = await getDocs(
+        collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members', mDoc.id, sub)
+      );
+      subSnap.docs.forEach((d) => refsToDelete.push(d.ref));
+    }
+    refsToDelete.push(mDoc.ref);
+  }
+  refsToDelete.push(batchRef);
+
+  // Commit deletions in chunks of 450 to stay safely under Firestore's 500-op batch limit
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
+    const wb = writeBatch(db);
+    const slice = refsToDelete.slice(i, i + CHUNK_SIZE);
+    for (const ref of slice) {
+      wb.delete(ref);
+    }
+    await wb.commit();
+  }
+
+  // Update scheme counters and record immutable audit log
+  const metaBatch = writeBatch(db);
+  metaBatch.update(doc(db, 'chitSchemes', schemeId), {
+    totalBatches: increment(-1),
+    ...(batchData.status === 'Active' ? { activeBatches: increment(-1) } : {}),
+    totalMembers: increment(-(batchData.membersCount || membersSnap.size)),
+    totalCollected: increment(-(batchData.totalCollected || 0)),
+    updatedAt: serverTimestamp(),
+  });
+  metaBatch.set(doc(collection(db, 'auditLogs')), {
+    transactionType: 'BATCH_DELETION',
+    schemeId,
+    schemeName,
+    batchId,
+    batchNumber: batchData.batchNumber,
+    batchCode: batchData.batchCode ?? batchLabel,
+    amount: batchData.totalCollected || 0,
+    remarks: reason?.trim() || `Deleted batch ${batchLabel} (${batchData.status})`,
+    adminUid,
+    adminEmail,
+    timestamp: serverTimestamp(),
+  });
+  await metaBatch.commit();
 }

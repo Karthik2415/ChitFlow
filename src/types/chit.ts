@@ -14,7 +14,8 @@ export type TransactionType =
   | 'BATCH_ACTIVATION'
   | 'MEMBER_REGISTRATION'
   | 'MEMBER_UPDATE'
-  | 'BATCH_COMPLETION';
+  | 'BATCH_COMPLETION'
+  | 'BATCH_DELETION';
 
 export interface MonthlyFinancialRow {
   month: number; // 1..10
