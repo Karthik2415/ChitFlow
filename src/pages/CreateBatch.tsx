@@ -30,6 +30,7 @@ import {
 } from '../utils/format';
 import { AppShell } from '../components/common/AppShell';
 import { ConfirmModal } from '../components/common/ConfirmModal';
+import { CustomDatePicker } from '../components/common/CustomDatePicker';
 import { ErrorState, LoadingState } from '../components/common/StateViews';
 
 const memberSchema = z.object({
@@ -125,6 +126,7 @@ export function CreateBatch() {
     handleSubmit,
     getValues,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<BatchFormValues>({
     resolver: zodResolver(batchFormSchema),
@@ -137,6 +139,7 @@ export function CreateBatch() {
 
   const { fields, append, remove } = useFieldArray({ control, name: 'members' });
   const isBatchFull = fields.length === MEMBERS_PER_BATCH;
+  const startDateValue = watch('startDate');
 
   useEffect(() => {
     const unsub = subscribeSchemes((list) => {
@@ -276,11 +279,15 @@ export function CreateBatch() {
                 <label className="cf-label" htmlFor="batch-start-date">
                   Start Date {isBatchFull ? '*' : '(Optional until 10 members)'}
                 </label>
-                <input
+                <CustomDatePicker
                   id="batch-start-date"
-                  type="date"
-                  className="cf-input"
-                  {...register('startDate')}
+                  value={startDateValue}
+                  placeholder="Select start date"
+                  onChange={(val) =>
+                    setValue('startDate', val, {
+                      shouldValidate: isBatchFull || Boolean(errors.startDate),
+                    })
+                  }
                 />
                 {!isBatchFull && (
                   <p className="text-[11px] text-[#71839a] mt-1.5 leading-relaxed">

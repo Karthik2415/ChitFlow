@@ -31,6 +31,7 @@ import type { ChitBatch, ChitMember } from '../types/chit';
 import { formatINR, formatPhoneDisplay, getBatchLabel, getTelHref } from '../utils/format';
 import { AppShell } from '../components/common/AppShell';
 import { ConfirmModal } from '../components/common/ConfirmModal';
+import { CustomSelect } from '../components/common/CustomSelect';
 import { ErrorState, LoadingState } from '../components/common/StateViews';
 import {
   StatusBadge,
@@ -494,40 +495,40 @@ export function BatchDetails() {
             />
           </div>
 
-          <select
-            aria-label="Filter by payment status"
-            className="cf-input"
+          <CustomSelect
+            ariaLabel="Filter by payment status"
             value={paymentFilter}
-            onChange={(e) => setPaymentFilter(e.target.value)}
-          >
-            <option value="ALL">All Payment Statuses</option>
-            <option value="Paid">Paid</option>
-            <option value="Partially Paid">Partially Paid</option>
-            <option value="Not Paid">Not Paid</option>
-          </select>
+            onChange={setPaymentFilter}
+            options={[
+              { value: 'ALL', label: 'All Payment Statuses' },
+              { value: 'Paid', label: 'Paid' },
+              { value: 'Partially Paid', label: 'Partially Paid' },
+              { value: 'Not Paid', label: 'Not Paid' },
+            ]}
+          />
 
-          <select
-            aria-label="Filter by distribution status"
-            className="cf-input"
+          <CustomSelect
+            ariaLabel="Filter by distribution status"
             value={distFilter}
-            onChange={(e) => setDistFilter(e.target.value)}
-          >
-            <option value="ALL">All Distribution Statuses</option>
-            <option value="None">Not Requested</option>
-            <option value="Asked for Payment">Asked for Payment</option>
-            <option value="Chit Done">Chit Done</option>
-          </select>
+            onChange={setDistFilter}
+            options={[
+              { value: 'ALL', label: 'All Distribution Statuses' },
+              { value: 'None', label: 'Not Requested' },
+              { value: 'Asked for Payment', label: 'Asked for Payment' },
+              { value: 'Chit Done', label: 'Chit Done' },
+            ]}
+          />
 
-          <select
-            aria-label="Sort members"
-            className="cf-input"
+          <CustomSelect
+            ariaLabel="Sort members"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'slot' | 'name' | 'payment')}
-          >
-            <option value="slot">Sort: Slot Order</option>
-            <option value="name">Sort: Member Name</option>
-            <option value="payment">Sort: Payment Status</option>
-          </select>
+            onChange={(val) => setSortBy(val as 'slot' | 'name' | 'payment')}
+            options={[
+              { value: 'slot', label: 'Sort: Slot Order' },
+              { value: 'name', label: 'Sort: Member Name' },
+              { value: 'payment', label: 'Sort: Payment Status' },
+            ]}
+          />
         </div>
       </div>
 

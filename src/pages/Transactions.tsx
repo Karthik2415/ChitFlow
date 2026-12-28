@@ -6,8 +6,10 @@ import {
   subscribeSchemes,
 } from '../services/firestore.service';
 import type { AuditLogEvent, ChitBatch, ChitScheme } from '../types/chit';
-import { formatINR, formatISTDateTime, toDateObject } from '../utils/format';
+import { formatINR, formatISTDateTime, getBatchLabel, toDateObject } from '../utils/format';
 import { AppShell } from '../components/common/AppShell';
+import { CustomDatePicker } from '../components/common/CustomDatePicker';
+import { CustomSelect } from '../components/common/CustomSelect';
 import { EmptyState, LoadingState } from '../components/common/StateViews';
 import { StatusBadge } from '../components/common/StatusBadge';
 
@@ -84,74 +86,68 @@ export function Transactions() {
             />
           </div>
 
-          <select
-            aria-label="Transaction Type"
-            className="cf-input"
+          <CustomSelect
+            ariaLabel="Transaction Type"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value="ALL">All Transaction Types</option>
-            <option value="PAYMENT_RECEIVED">Payment Received</option>
-            <option value="PARTIAL_PAYMENT">Partial Payment</option>
-            <option value="PAYMENT_CORRECTION">Payment Correction</option>
-            <option value="PAYMENT_REVERSAL">Payment Reversal</option>
-            <option value="ASKED_FOR_PAYMENT">Asked for Payment</option>
-            <option value="REQUEST_CANCELLATION">Request Cancellation</option>
-            <option value="CHIT_DISTRIBUTION">Chit Distribution</option>
-            <option value="BATCH_CREATION">Batch Creation</option>
-            <option value="BATCH_ACTIVATION">Batch Activation</option>
-            <option value="MEMBER_REGISTRATION">Member Registration</option>
-            <option value="MEMBER_UPDATE">Member Update</option>
-            <option value="BATCH_COMPLETION">Batch Completion</option>
-          </select>
-
-          <select
-            aria-label="Scheme Filter"
-            className="cf-input"
-            value={schemeFilter}
-            onChange={(e) => {
-              setSchemeFilter(e.target.value);
-              setBatchFilter('ALL');
-            }}
-          >
-            <option value="ALL">All Schemes</option>
-            {schemes.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Batch Filter"
-            className="cf-input"
-            value={batchFilter}
-            onChange={(e) => setBatchFilter(e.target.value)}
-          >
-            <option value="ALL">All Batches</option>
-            {batches
-              .filter((b) => schemeFilter === 'ALL' || b.schemeId === schemeFilter)
-              .map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.schemeName} — Batch #{b.batchNumber}
-                </option>
-              ))}
-          </select>
-
-          <input
-            type="date"
-            aria-label="From Date"
-            className="cf-input"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
+            onChange={setTypeFilter}
+            options={[
+              { value: 'ALL', label: 'All Transaction Types' },
+              { value: 'PAYMENT_RECEIVED', label: 'Payment Received' },
+              { value: 'PARTIAL_PAYMENT', label: 'Partial Payment' },
+              { value: 'PAYMENT_CORRECTION', label: 'Payment Correction' },
+              { value: 'PAYMENT_REVERSAL', label: 'Payment Reversal' },
+              { value: 'ASKED_FOR_PAYMENT', label: 'Asked for Payment' },
+              { value: 'REQUEST_CANCELLATION', label: 'Request Cancellation' },
+              { value: 'CHIT_DISTRIBUTION', label: 'Chit Distribution' },
+              { value: 'BATCH_CREATION', label: 'Batch Creation' },
+              { value: 'BATCH_ACTIVATION', label: 'Batch Activation' },
+              { value: 'MEMBER_REGISTRATION', label: 'Member Registration' },
+              { value: 'MEMBER_UPDATE', label: 'Member Update' },
+              { value: 'BATCH_COMPLETION', label: 'Batch Completion' },
+              { value: 'BATCH_DELETION', label: 'Batch Deletion' },
+            ]}
           />
 
-          <input
-            type="date"
-            aria-label="To Date"
-            className="cf-input"
+          <CustomSelect
+            ariaLabel="Scheme Filter"
+            value={schemeFilter}
+            onChange={(val) => {
+              setSchemeFilter(val);
+              setBatchFilter('ALL');
+            }}
+            options={[
+              { value: 'ALL', label: 'All Schemes' },
+              ...schemes.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
+
+          <CustomSelect
+            ariaLabel="Batch Filter"
+            value={batchFilter}
+            onChange={setBatchFilter}
+            options={[
+              { value: 'ALL', label: 'All Batches' },
+              ...batches
+                .filter((b) => schemeFilter === 'ALL' || b.schemeId === schemeFilter)
+                .map((b) => ({
+                  value: b.id,
+                  label: `${b.schemeName} — ${getBatchLabel(b)}`,
+                })),
+            ]}
+          />
+
+          <CustomDatePicker
+            ariaLabel="From Date"
+            placeholder="From date"
+            value={fromDate}
+            onChange={setFromDate}
+          />
+
+          <CustomDatePicker
+            ariaLabel="To Date"
+            placeholder="To date"
             value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
+            onChange={setToDate}
           />
         </div>
       </div>
