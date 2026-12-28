@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    function isBatchMutable(schemeId, batchId) {
+      return getAfter(/databases/$(database)/documents/chitSchemes/$(schemeId)/batches/$(batchId)).data.status != 'Completed';
+    }
+
+    // Administrator allowlist: cannot be modified or escalated from client
+    match /admins/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // Collection group read access for authorized admins
+    match /{path=**}/batches/{batchId} {
+      allow read: if isAdmin();
+    }
+
+    match /{path=**}/members/{memberId} {
+      allow read: if isAdmin();
+    }
+
+    match /chitSchemes/{schemeId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
+
+      match /financialConfigurations/{versionId} {
+        allow read, create: if isAdmin();
+        allow update, delete: if false;
+      }
+
+      match /batches/{batchId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && request.resource.data.membersCount >= 1
+          && request.resource.data.membersCount <= 10
+          && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isAdmin() && resource.data.status != 'Completed';
+        allow delete: if false;
+
+        match /members/{memberId} {
+          allow read: if isAdmin();
+          allow create, update: if isAdmin() && isBatchMutable(schemeId, batchId);
+          allow delete: if false;
+
+          // Append-only payment transactions
+          match /payments/{paymentId} {
+            allow read: if isAdmin();
+            allow create: if isAdmin()
+              && isBatchMutable(schemeId, batchId)
+              && request.resource.data.adminUid == request.auth.uid
+              && request.resource.data.expectedAmount is int
+              && request.resource.data.expectedAmount > 0;
+            allow update, delete: if false;
+          }
+
+          match /distributionRequests/{requestId} {
+            allow read: if isAdmin();
+            allow create, update: if isAdmin() && isBatchMutable(schemeId, batchId);
+            allow delete: if false;
+          }
+
+          // Append-only distribution transactions
+          match /distributions/{distributionId} {
+            allow read: if isAdmin();
+            allow create: if isAdmin()
+              && isBatchMutable(schemeId, batchId)
+              && request.resource.data.adminUid == request.auth.uid
+              && request.resource.data.actualAmount is int
+              && request.resource.data.actualAmount > 0;
+            allow update, delete: if false;
+          }
+        }
+      }
+    }
+
+    // Immutable audit trail
+    match /auditLogs/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Read-only completed chits archive once created
+    match /completedChits/{batchId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && !exists(/databases/$(database)/documents/completedChits/$(batchId));
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, create: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+  }
+}
+

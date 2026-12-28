@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+:root {
+  /* Brand */
+  --brand: #754426;
+  --brand-dark: #5b3019;
+  --brand-hover: #875333;
+  --brand-accent: #a66b42;
+  --brand-soft: #f5e9df;
+  --brand-border: #eadfd4;
+  --brand-focus: rgba(154, 98, 60, 0.16);
+
+  /* Text */
+  --ink: #17395d;
+  --navy: #173d69;
+  --blue: #477bb8;
+  --muted: #71839a;
+  --label: #344e6b;
+  --input-text: #193957;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --canvas: #f4f5f6;
+  --line: #e5e3df;
+  --card-border: #e5ebf2;
+  --input-bg: #fbfdff;
+  --input-border: #d8e3ef;
+  --input-hover: #b9cde2;
+
+  /* Status */
+  --success-bg: #edf7f2;
+  --success-text: #276847;
+  --error-bg: #fff0ef;
+  --error-text: #a43c36;
+  --upcoming-bg: #fff5df;
+  --upcoming-text: #986b17;
+  --active-bg: #e7f6ef;
+  --active-text: #24734d;
+  --completed-bg: #eef1f5;
+  --completed-text: #667589;
+  --asked-bg: #f2ecfb;
+  --asked-text: #62429a;
+  --partial-bg: #fef3c7;
+  --partial-text: #92400e;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(135deg, #f4f7fb, #eef3f9);
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-heading {
+  font-family: "Manrope", "Plus Jakarta Sans", sans-serif;
+}
+
+.app-title {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(22px, 2.5vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.page-heading {
+  font-family: "Manrope", sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.section-heading {
+  font-family: "Manrope", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.card-heading {
+  font-family: "Manrope", sans-serif;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.stat-value {
+  font-family: "Manrope", sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.eyebrow-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--muted);
+}
+
+.cf-card {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: 13px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(23, 57, 93, 0.04);
+}
+
+@media (min-width: 768px) {
+  .cf-card {
+    padding: 22px;
+  }
+}
+
+.cf-btn-primary {
+  background: linear-gradient(110deg, #5b3019, #a66b42);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 11px;
+  min-height: 44px;
+  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 4px 14px rgba(91, 48, 25, 0.22);
+}
+
+.cf-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(110deg, #754426, #b47a50);
+  transform: translateY(-1px);
+}
+
+.cf-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cf-btn-secondary {
+  background: #edf2f7;
+  color: #435c77;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 11px;
+  min-height: 44px;
+  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cf-btn-secondary:hover:not(:disabled) {
+  background: #e2eaf3;
+}
+
+.cf-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cf-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--label);
+  margin-bottom: 6px;
+}
+
+.cf-input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--input-text);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 11px;
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cf-input:hover:not(:disabled) {
+  border-color: var(--input-hover);
+}
+
+.cf-input:focus {
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 4px var(--brand-focus);
+}
+
+.cf-glass-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 20px 50px rgba(23, 57, 93, 0.12);
+  overflow: hidden;
+  position: relative;
+}
+
+.cf-glass-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(110deg, #5b3019, #a66b42);
+}
+
+.safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+}
+
+@media (min-width: 1024px) {
+  .safe-bottom {
+    padding-bottom: 32px;
+  }
+}
+
