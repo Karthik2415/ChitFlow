@@ -37,11 +37,11 @@ export async function getAppLockStatus(uid: string): Promise<{
   };
 }
 
-export async function setAppPassword(uid: string, newPassword: string): Promise<string> {
-  if (newPassword.length < 4) {
-    throw new Error('Password must be at least 4 characters.');
+export async function setAppPassword(uid: string, newPin: string): Promise<string> {
+  if (!/^\d{4}$/.test(newPin)) {
+    throw new Error('PIN must be exactly 4 digits (0–9).');
   }
-  const passwordHash = await hashAppPassword(uid, newPassword);
+  const passwordHash = await hashAppPassword(uid, newPin);
   await setDoc(getLockDocRef(uid), {
     enabled: true,
     passwordHash,

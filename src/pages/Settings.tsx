@@ -45,28 +45,30 @@ export function Settings() {
   const [removeCurrentPassword, setRemoveCurrentPassword] = useState('');
   const [showRemoveForm, setShowRemoveForm] = useState(false);
 
+  const digitsOnly4 = (val: string) => val.replace(/\D/g, '').slice(0, 4);
+
   const handleSavePassword = async (e: FormEvent) => {
     e.preventDefault();
     if (!admin) return;
 
     if (appLockEnabled && appLockHash) {
-      if (!currentPassword) {
-        showToast('Enter your current password to update it.', 'error');
+      if (!/^\d{4}$/.test(currentPassword)) {
+        showToast('Enter your current 4-digit PIN to update it.', 'error');
         return;
       }
       const valid = await verifyAppPassword(admin.uid, currentPassword, appLockHash);
       if (!valid) {
-        showToast('Current password is incorrect.', 'error');
+        showToast('Current PIN is incorrect.', 'error');
         return;
       }
     }
 
-    if (newPassword.length < 4) {
-      showToast('Password must be at least 4 characters long.', 'error');
+    if (!/^\d{4}$/.test(newPassword)) {
+      showToast('PIN must be exactly 4 numeric digits.', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      showToast('New password and confirmation do not match.', 'error');
+      showToast('New PIN and confirmation PIN do not match.', 'error');
       return;
     }
 
@@ -76,15 +78,15 @@ export function Settings() {
       await refreshAppLock();
       showToast(
         appLockEnabled
-          ? 'App password updated successfully.'
-          : 'App password enabled for your account.'
+          ? 'App PIN updated successfully.'
+          : '4-digit app PIN enabled for your account.'
       );
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Failed to save app password.',
+        err instanceof Error ? err.message : 'Failed to save app PIN.',
         'error'
       );
     } finally {
@@ -96,13 +98,13 @@ export function Settings() {
     e.preventDefault();
     if (!admin || !appLockHash) return;
 
-    if (!removeCurrentPassword) {
-      showToast('Enter your current password to disable app lock.', 'error');
+    if (!/^\d{4}$/.test(removeCurrentPassword)) {
+      showToast('Enter your current 4-digit PIN to disable app lock.', 'error');
       return;
     }
     const valid = await verifyAppPassword(admin.uid, removeCurrentPassword, appLockHash);
     if (!valid) {
-      showToast('Current password is incorrect.', 'error');
+      showToast('Current PIN is incorrect.', 'error');
       return;
     }
 
@@ -110,12 +112,12 @@ export function Settings() {
     try {
       await removeAppPassword(admin.uid);
       await refreshAppLock();
-      showToast('App lock password removed.');
+      showToast('App lock PIN removed.');
       setRemoveCurrentPassword('');
       setShowRemoveForm(false);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : 'Failed to remove app password.',
+        err instanceof Error ? err.message : 'Failed to remove app PIN.',
         'error'
       );
     } finally {
@@ -230,9 +232,9 @@ export function Settings() {
                     <KeyRound className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="eyebrow-label">APP ACCESS PASSWORD</p>
+                    <p className="eyebrow-label">4-DIGIT APP PIN</p>
                     <h2 className="section-heading">
-                      {appLockEnabled ? 'Edit App Password' : 'Set App Password'}
+                      {appLockEnabled ? 'Edit App PIN' : 'Set App PIN'}
                     </h2>
                   </div>
                 </div>
@@ -242,24 +244,26 @@ export function Settings() {
               </div>
 
               <p className="text-[13px] text-[#435c77] mb-5 leading-relaxed">
-                Protect your dashboard with a private password whenever CHITFLOW is
-                opened. Each administrator has their own independent app password,
-                stored securely as a salted SHA-256 hash.
+                Protect your dashboard with a private <strong>4-digit PIN</strong>{' '}
+                whenever CHITFLOW is opened. Each administrator has their own
+                independent PIN, stored securely as a salted SHA-256 hash.
               </p>
 
               <form onSubmit={handleSavePassword} className="space-y-4">
                 {appLockEnabled && (
                   <div>
                     <label className="cf-label" htmlFor="sec-current-pw">
-                      Current Password *
+                      Current 4-Digit PIN *
                     </label>
                     <input
                       id="sec-current-pw"
                       type={showPasswords ? 'text' : 'password'}
-                      className="cf-input"
-                      placeholder="Enter current password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      className="cf-input tracking-[0.4em] font-bold placeholder:tracking-normal placeholder:font-normal"
+                      placeholder="Enter current PIN"
                       value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      onChange={(e) => setCurrentPassword(digitsOnly4(e.target.value))}
                     />
                   </div>
                 )}
@@ -267,28 +271,32 @@ export function Settings() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="cf-label" htmlFor="sec-new-pw">
-                      {appLockEnabled ? 'New Password *' : 'App Password *'}
+                      {appLockEnabled ? 'New 4-Digit PIN *' : '4-Digit PIN *'}
                     </label>
                     <input
                       id="sec-new-pw"
                       type={showPasswords ? 'text' : 'password'}
-                      className="cf-input"
-                      placeholder="Min 4 characters"
+                      inputMode="numeric"
+                      maxLength={4}
+                      className="cf-input tracking-[0.4em] font-bold placeholder:tracking-normal placeholder:font-normal"
+                      placeholder="e.g. 1234"
                       value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
+                      onChange={(e) => setNewPassword(digitsOnly4(e.target.value))}
                     />
                   </div>
                   <div>
                     <label className="cf-label" htmlFor="sec-confirm-pw">
-                      Confirm Password *
+                      Confirm 4-Digit PIN *
                     </label>
                     <input
                       id="sec-confirm-pw"
                       type={showPasswords ? 'text' : 'password'}
-                      className="cf-input"
-                      placeholder="Re-enter password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      className="cf-input tracking-[0.4em] font-bold placeholder:tracking-normal placeholder:font-normal"
+                      placeholder="Re-enter 4-digit PIN"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      onChange={(e) => setConfirmPassword(digitsOnly4(e.target.value))}
                     />
                   </div>
                 </div>
@@ -301,11 +309,11 @@ export function Settings() {
                   >
                     {showPasswords ? (
                       <>
-                        <EyeOff className="w-4 h-4" /> Hide passwords
+                        <EyeOff className="w-4 h-4" /> Hide PIN
                       </>
                     ) : (
                       <>
-                        <Eye className="w-4 h-4" /> Show passwords
+                        <Eye className="w-4 h-4" /> Show PIN
                       </>
                     )}
                   </button>
@@ -319,8 +327,8 @@ export function Settings() {
                     {saving
                       ? 'Saving...'
                       : appLockEnabled
-                        ? 'Update Password'
-                        : 'Set App Password'}
+                        ? 'Update PIN'
+                        : 'Set App PIN'}
                   </button>
                 </div>
               </form>
@@ -331,9 +339,9 @@ export function Settings() {
               <section className="cf-card space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="card-heading">Lock &amp; Manage Password</h3>
+                    <h3 className="card-heading">Lock &amp; Manage PIN</h3>
                     <p className="text-[12px] text-[#71839a] mt-0.5">
-                      Lock your workspace immediately or remove the app password.
+                      Lock your workspace immediately or remove the 4-digit PIN.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -363,10 +371,14 @@ export function Settings() {
                   >
                     <input
                       type={showPasswords ? 'text' : 'password'}
-                      className="cf-input flex-1"
-                      placeholder="Enter current password to remove"
+                      inputMode="numeric"
+                      maxLength={4}
+                      className="cf-input flex-1 tracking-[0.4em] font-bold placeholder:tracking-normal placeholder:font-normal"
+                      placeholder="Enter current 4-digit PIN to remove"
                       value={removeCurrentPassword}
-                      onChange={(e) => setRemoveCurrentPassword(e.target.value)}
+                      onChange={(e) =>
+                        setRemoveCurrentPassword(digitsOnly4(e.target.value))
+                      }
                     />
                     <button
                       type="submit"

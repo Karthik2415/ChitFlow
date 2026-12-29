@@ -7,32 +7,45 @@ import { BrandLogo } from './BrandLogo';
 
 export function AppLockScreen() {
   const { admin, appLockHash, unlockApp, logout } = useAuth();
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  const handleUnlock = async (e: FormEvent) => {
-    e.preventDefault();
+  const verifyPinValue = async (value: string) => {
     if (!admin || !appLockHash) return;
-    if (!password) {
-      setError('Enter your app password.');
+    if (!/^\d{4}$/.test(value)) {
+      setError('Enter your 4-digit PIN.');
       return;
     }
     setChecking(true);
     setError(null);
     try {
-      const ok = await verifyAppPassword(admin.uid, password, appLockHash);
+      const ok = await verifyAppPassword(admin.uid, value, appLockHash);
       if (ok) {
         unlockApp();
       } else {
-        setError('Incorrect password. Please try again.');
-        setPassword('');
+        setError('Incorrect PIN. Please try again.');
+        setPin('');
       }
     } catch {
-      setError('Could not verify password. Please try again.');
+      setError('Could not verify PIN. Please try again.');
     } finally {
       setChecking(false);
+    }
+  };
+
+  const handleUnlock = async (e: FormEvent) => {
+    e.preventDefault();
+    await verifyPinValue(pin);
+  };
+
+  const handlePinChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 4);
+    setPin(digits);
+    setError(null);
+    if (digits.length === 4 && !checking) {
+      void verifyPinValue(digits);
     }
   };
 
@@ -47,13 +60,13 @@ export function AppLockScreen() {
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        className="cf-glass-card w-full max-w-[440px] p-6 sm:p-8"
+        className="cf-glass-card w-full max-w-[420px] p-6 sm:p-8"
       >
         <div className="flex items-center justify-between gap-2 mb-6">
           <BrandLogo />
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f5e9df] text-[#754426] text-[11px] font-bold">
             <Lock className="w-3.5 h-3.5" />
-            Locked
+            PIN Locked
           </span>
         </div>
 
@@ -63,7 +76,7 @@ export function AppLockScreen() {
             Welcome back, {admin?.displayName?.split(' ')[0] ?? 'Admin'}
           </h1>
           <p className="text-[13px] text-[#71839a] mt-1">
-            Enter your app password to unlock your CHITFLOW dashboard.
+            Enter your 4-digit PIN to unlock your CHITFLOW dashboard.
           </p>
         </div>
 
@@ -76,26 +89,31 @@ export function AppLockScreen() {
 
         <form onSubmit={handleUnlock} className="space-y-4">
           <div>
-            <label className="cf-label" htmlFor="app-unlock-password">
-              App Password
+            <label className="cf-label" htmlFor="app-unlock-pin">
+              4-Digit PIN
             </label>
             <div className="relative">
               <input
-                id="app-unlock-password"
-                type={showPassword ? 'text' : 'password'}
+                id="app-unlock-pin"
+                type={showPin ? 'text' : 'password'}
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                autoComplete="one-time-code"
                 autoFocus
-                className="cf-input !pr-11"
-                placeholder="Enter password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                disabled={checking}
+                className="cf-input !pr-11 text-center text-[22px] font-extrabold tracking-[0.65em] placeholder:tracking-normal placeholder:text-[14px] placeholder:font-semibold"
+                placeholder="Enter 4-digit PIN"
+                value={pin}
+                onChange={(e) => handlePinChange(e.target.value)}
               />
               <button
                 type="button"
-                onClick={() => setShowPassword((v) => !v)}
+                onClick={() => setShowPin((v) => !v)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-[#71839a] hover:text-[#17395d] cursor-pointer"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
               >
-                {showPassword ? (
+                {showPin ? (
                   <EyeOff className="w-4 h-4" />
                 ) : (
                   <Eye className="w-4 h-4" />
@@ -106,11 +124,11 @@ export function AppLockScreen() {
 
           <button
             type="submit"
-            disabled={checking}
+            disabled={checking || pin.length !== 4}
             className="cf-btn-primary w-full min-h-[48px]"
           >
             <Lock className="w-4 h-4" />
-            {checking ? 'Verifying...' : 'Unlock CHITFLOW'}
+            {checking ? 'Verifying PIN...' : 'Unlock CHITFLOW'}
           </button>
         </form>
 
