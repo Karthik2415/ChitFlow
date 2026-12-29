@@ -1,12 +1,11 @@
 export function BrandLogo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 select-none">
-      <div
-        className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-extrabold text-[15px] shadow-sm shrink-0"
-        style={{ background: 'linear-gradient(110deg, #5b3019, #a66b42)' }}
-      >
-        CF
-      </div>
+      <img
+        src="/chitflow-logo.png"
+        alt="CHITFLOW logo"
+        className="w-10 h-10 rounded-xl object-contain shrink-0 shadow-sm bg-[#fff8ee]"
+      />
       {!compact && (
         <div>
           <div className="app-title leading-none text-[#17395d] tracking-tight">
@@ -20,4 +19,3 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
     </div>
   );
 }
-
