@@ -5,6 +5,7 @@ import { ToastProvider } from './hooks/useToast';
 import { LoadingState } from './components/common/StateViews';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AppLockScreen } from './components/common/AppLockScreen';
+import { AutoUpdater } from './components/common/AutoUpdater';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Schemes } from './pages/Schemes';
@@ -46,6 +47,7 @@ function ScrollToTop() {
 export function App() {
   return (
     <ErrorBoundary>
+      <AutoUpdater />
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter>
