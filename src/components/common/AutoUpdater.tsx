@@ -6,6 +6,7 @@ const RELOAD_GUARD_KEY = 'chitflow_reloaded_build';
 export function AutoUpdater() {
   useEffect(() => {
     if (!import.meta.env.PROD) return;
+    if (typeof __APP_BUILD_ID__ === 'undefined') return;
 
     let cancelled = false;
 
@@ -16,15 +17,27 @@ export function AutoUpdater() {
           headers: { 'Cache-Control': 'no-cache' },
         });
         if (!res.ok) return;
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!contentType.includes('application/json')) return;
         const data = (await res.json()) as { buildId?: string };
         const remoteBuildId = data?.buildId;
+        let alreadyReloaded: string | null = null;
+        try {
+          alreadyReloaded = sessionStorage.getItem(RELOAD_GUARD_KEY);
+        } catch {
+          return;
+        }
         if (
           !cancelled &&
           remoteBuildId &&
           remoteBuildId !== __APP_BUILD_ID__ &&
-          sessionStorage.getItem(RELOAD_GUARD_KEY) !== remoteBuildId
+          alreadyReloaded !== remoteBuildId
         ) {
-          sessionStorage.setItem(RELOAD_GUARD_KEY, remoteBuildId);
+          try {
+            sessionStorage.setItem(RELOAD_GUARD_KEY, remoteBuildId);
+          } catch {
+            return;
+          }
           window.location.reload();
         }
       } catch {
@@ -60,4 +73,3 @@ export function AutoUpdater() {
 
   return null;
 }
-
