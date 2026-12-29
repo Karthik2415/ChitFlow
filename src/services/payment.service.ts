@@ -1,5 +1,4 @@
 import {
-  collection,
   doc,
   getDocs,
   increment,
@@ -9,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import type { ChitBatch, ChitMember, PaymentStatus } from '../types/chit';
+import { adminCollection, adminDoc } from './tenant';
 
 export interface RecordPaymentParams {
   schemeId: string;
@@ -44,8 +44,7 @@ export async function recordMemberPayment(
     throw new Error('Payment amount must be a positive whole rupee amount.');
   }
 
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     schemeId,
     'batches',
@@ -53,11 +52,10 @@ export async function recordMemberPayment(
     'members',
     memberId
   );
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
-  const schemeRef = doc(db, 'chitSchemes', schemeId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
+  const schemeRef = adminDoc('chitSchemes', schemeId);
   const paymentRef = doc(
-    collection(
-      db,
+    adminCollection(
       'chitSchemes',
       schemeId,
       'batches',
@@ -157,7 +155,7 @@ export async function recordMemberPayment(
       updatedAt: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: kind === 'FULL' ? 'PAYMENT_RECEIVED' : 'PARTIAL_PAYMENT',
       schemeId,
       schemeName,
@@ -178,7 +176,7 @@ export async function recordMemberPayment(
     });
 
     if (newStatus === 'Partially Paid') {
-      tx.set(doc(collection(db!, 'notifications')), {
+      tx.set(doc(adminCollection('notifications')), {
         title: 'Partial Payment Recorded',
         message: `${memberData.fullName} paid ₹${amount.toLocaleString('en-IN')} for Month ${monthNumber}. Outstanding: ₹${newOutstanding.toLocaleString('en-IN')}.`,
         category: 'PARTIAL_PAYMENT',
@@ -229,8 +227,7 @@ export async function correctMemberPayment(
     throw new Error('Corrected paid total must be a non-negative whole rupee amount.');
   }
 
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     schemeId,
     'batches',
@@ -238,11 +235,10 @@ export async function correctMemberPayment(
     'members',
     memberId
   );
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
-  const schemeRef = doc(db, 'chitSchemes', schemeId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
+  const schemeRef = adminDoc('chitSchemes', schemeId);
   const paymentRef = doc(
-    collection(
-      db,
+    adminCollection(
       'chitSchemes',
       schemeId,
       'batches',
@@ -336,7 +332,7 @@ export async function correctMemberPayment(
       updatedAt: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: isReversal ? 'PAYMENT_REVERSAL' : 'PAYMENT_CORRECTION',
       schemeId,
       schemeName,
@@ -369,7 +365,7 @@ export async function completeAllPaymentsForBatch(params: {
   const { schemeId, schemeName, batchId, batchNumber, adminUid, adminEmail } = params;
 
   const membersSnap = await getDocs(
-    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
+    adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members')
   );
   if (membersSnap.empty) {
     return { recordsCreated: 0, totalAdded: 0 };
@@ -393,8 +389,7 @@ export async function completeAllPaymentsForBatch(params: {
 
       const delta = mp.outstandingAmount;
       const paymentRef = doc(
-        collection(
-          db,
+        adminCollection(
           'chitSchemes',
           schemeId,
           'batches',
@@ -451,17 +446,17 @@ export async function completeAllPaymentsForBatch(params: {
     return { recordsCreated: 0, totalAdded: 0 };
   }
 
-  wb.update(doc(db, 'chitSchemes', schemeId, 'batches', batchId), {
+  wb.update(adminDoc('chitSchemes', schemeId, 'batches', batchId), {
     totalCollected: increment(totalAdded),
     updatedAt: serverTimestamp(),
   });
 
-  wb.update(doc(db, 'chitSchemes', schemeId), {
+  wb.update(adminDoc('chitSchemes', schemeId), {
     totalCollected: increment(totalAdded),
     updatedAt: serverTimestamp(),
   });
 
-  wb.set(doc(collection(db, 'auditLogs')), {
+  wb.set(doc(adminCollection('auditLogs')), {
     transactionType: 'PAYMENT_RECEIVED',
     schemeId,
     schemeName,

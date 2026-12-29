@@ -1,6 +1,4 @@
 import {
-  collection,
-  collectionGroup,
   doc,
   getDoc,
   getDocs,
@@ -36,14 +34,17 @@ import type {
   PaymentRecord,
 } from '../types/chit';
 import { normalizeIndianMobile, toDateObject } from '../utils/format';
+import { adminCollection, adminDoc } from './tenant';
 
 export async function seedDefaultSchemesIfNeeded(adminUid: string): Promise<void> {
   if (!db) return;
 
   for (const tpl of DEFAULT_CHIT_SCHEMES) {
-    const schemeRef = doc(db, 'chitSchemes', tpl.id);
+    const schemeRef = doc(db, 'admins', adminUid, 'chitSchemes', tpl.id);
     const configRef = doc(
       db,
+      'admins',
+      adminUid,
       'chitSchemes',
       tpl.id,
       'financialConfigurations',
@@ -104,7 +105,7 @@ export async function createCustomScheme(
   const versionId = 'v1';
 
   const batch = writeBatch(db);
-  batch.set(doc(db, 'chitSchemes', schemeId), {
+  batch.set(doc(db, 'admins', adminUid, 'chitSchemes', schemeId), {
     id: schemeId,
     name: cleanName,
     chitValue,
@@ -125,7 +126,7 @@ export async function createCustomScheme(
   });
 
   batch.set(
-    doc(db, 'chitSchemes', schemeId, 'financialConfigurations', versionId),
+    doc(db, 'admins', adminUid, 'chitSchemes', schemeId, 'financialConfigurations', versionId),
     {
       versionId,
       chitValue,
@@ -146,7 +147,7 @@ export function subscribeSchemes(
   onError?: (err: Error) => void
 ): () => void {
   if (!db) return () => {};
-  const q = query(collection(db, 'chitSchemes'));
+  const q = query(adminCollection('chitSchemes'));
   return onSnapshot(
     q,
     (snap) => {
@@ -158,21 +159,80 @@ export function subscribeSchemes(
   );
 }
 
+/**
+ * Subscribes to all batches belonging strictly to the signed-in admin
+ * by listening to each scheme's batches subcollection under admins/{uid}/chitSchemes.
+ */
 export function subscribeAllBatches(
   onData: (batches: ChitBatch[]) => void,
   onError?: (err: Error) => void
 ): () => void {
   if (!db) return () => {};
-  const q = query(collectionGroup(db, 'batches'));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChitBatch);
-      items.sort((a, b) => b.batchNumber - a.batchNumber);
-      onData(items);
+  const batchUnsubs = new Map<string, () => void>();
+  const batchesByScheme = new Map<string, ChitBatch[]>();
+
+  const emitAll = () => {
+    const merged: ChitBatch[] = [];
+    for (const list of batchesByScheme.values()) {
+      merged.push(...list);
+    }
+    merged.sort((a, b) => b.batchNumber - a.batchNumber);
+    onData(merged);
+  };
+
+  const schemesUnsub = onSnapshot(
+    adminCollection('chitSchemes'),
+    (schemesSnap) => {
+      const activeIds = new Set(schemesSnap.docs.map((d) => d.id));
+
+      // Remove unsubscribed schemes
+      for (const [sid, unsub] of batchUnsubs.entries()) {
+        if (!activeIds.has(sid)) {
+          unsub();
+          batchUnsubs.delete(sid);
+          batchesByScheme.delete(sid);
+        }
+      }
+
+      if (schemesSnap.empty) {
+        emitAll();
+        return;
+      }
+
+      let pendingInitial = 0;
+      for (const sDoc of schemesSnap.docs) {
+        const sid = sDoc.id;
+        if (!batchUnsubs.has(sid)) {
+          pendingInitial++;
+          const unsub = onSnapshot(
+            adminCollection('chitSchemes', sid, 'batches'),
+            (bSnap) => {
+              batchesByScheme.set(
+                sid,
+                bSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChitBatch)
+              );
+              emitAll();
+            },
+            (err) => onError?.(err)
+          );
+          batchUnsubs.set(sid, unsub);
+        }
+      }
+
+      if (pendingInitial === 0) {
+        emitAll();
+      }
     },
     (err) => onError?.(err)
   );
+
+  return () => {
+    schemesUnsub();
+    for (const unsub of batchUnsubs.values()) {
+      unsub();
+    }
+    batchUnsubs.clear();
+  };
 }
 
 export function subscribeSchemeBatches(
@@ -181,7 +241,7 @@ export function subscribeSchemeBatches(
   onError?: (err: Error) => void
 ): () => void {
   if (!db || !schemeId) return () => {};
-  const q = query(collection(db, 'chitSchemes', schemeId, 'batches'));
+  const q = query(adminCollection('chitSchemes', schemeId, 'batches'));
   return onSnapshot(
     q,
     (snap) => {
@@ -201,7 +261,7 @@ export function subscribeBatch(
 ): () => void {
   if (!db || !schemeId || !batchId) return () => {};
   return onSnapshot(
-    doc(db, 'chitSchemes', schemeId, 'batches', batchId),
+    adminDoc('chitSchemes', schemeId, 'batches', batchId),
     (snap) => {
       onData(snap.exists() ? ({ id: snap.id, ...snap.data() } as ChitBatch) : null);
     },
@@ -216,9 +276,7 @@ export function subscribeBatchMembers(
   onError?: (err: Error) => void
 ): () => void {
   if (!db || !schemeId || !batchId) return () => {};
-  const q = query(
-    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
-  );
+  const q = query(adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members'));
   return onSnapshot(
     q,
     (snap) => {
@@ -239,7 +297,7 @@ export function subscribeMember(
 ): () => void {
   if (!db || !schemeId || !batchId || !memberId) return () => {};
   return onSnapshot(
-    doc(db, 'chitSchemes', schemeId, 'batches', batchId, 'members', memberId),
+    adminDoc('chitSchemes', schemeId, 'batches', batchId, 'members', memberId),
     (snap) => {
       onData(snap.exists() ? ({ id: snap.id, ...snap.data() } as ChitMember) : null);
     },
@@ -254,8 +312,7 @@ export function subscribeMemberPayments(
   onData: (records: PaymentRecord[]) => void
 ): () => void {
   if (!db || !schemeId || !batchId || !memberId) return () => {};
-  const q = collection(
-    db,
+  const q = adminCollection(
     'chitSchemes',
     schemeId,
     'batches',
@@ -282,8 +339,7 @@ export function subscribeMemberDistributionRequests(
   onData: (records: DistributionRequestRecord[]) => void
 ): () => void {
   if (!db || !schemeId || !batchId || !memberId) return () => {};
-  const q = collection(
-    db,
+  const q = adminCollection(
     'chitSchemes',
     schemeId,
     'batches',
@@ -312,8 +368,7 @@ export function subscribeMemberDistributions(
   onData: (records: DistributionRecord[]) => void
 ): () => void {
   if (!db || !schemeId || !batchId || !memberId) return () => {};
-  const q = collection(
-    db,
+  const q = adminCollection(
     'chitSchemes',
     schemeId,
     'batches',
@@ -340,7 +395,7 @@ export function subscribeCompletedChits(
   onError?: (err: Error) => void
 ): () => void {
   if (!db) return () => {};
-  const q = query(collection(db, 'completedChits'));
+  const q = query(adminCollection('completedChits'));
   return onSnapshot(
     q,
     (snap) => {
@@ -358,7 +413,7 @@ export function subscribeAuditLogs(
 ): () => void {
   if (!db) return () => {};
   const q = query(
-    collection(db, 'auditLogs'),
+    adminCollection('auditLogs'),
     orderBy('timestamp', 'desc'),
     limit(500)
   );
@@ -376,7 +431,7 @@ export function subscribeNotifications(
 ): () => void {
   if (!db) return () => {};
   const q = query(
-    collection(db, 'notifications'),
+    adminCollection('notifications'),
     orderBy('createdAt', 'desc'),
     limit(60)
   );
@@ -387,7 +442,7 @@ export function subscribeNotifications(
 
 export async function getNextBatchNumber(schemeId: string): Promise<number> {
   if (!db) throw new Error('Firestore not initialized');
-  const snap = await getDocs(collection(db, 'chitSchemes', schemeId, 'batches'));
+  const snap = await getDocs(adminCollection('chitSchemes', schemeId, 'batches'));
   if (snap.empty) return 1;
   let maxNum = 0;
   snap.docs.forEach((d) => {
@@ -421,9 +476,8 @@ export async function createAndActivateBatch(params: {
     throw new Error('Batch code must follow format like JAN26101 (3-letter month + year + scheme digit + seq).');
   }
 
-  // Enforce uniqueness of batchCode within the scheme
   const existingSnap = await getDocs(
-    collection(db, 'chitSchemes', scheme.id, 'batches')
+    adminCollection('chitSchemes', scheme.id, 'batches')
   );
   const duplicate = existingSnap.docs.some(
     (d) => String(d.data().batchCode ?? '').toUpperCase() === cleanCode
@@ -456,7 +510,7 @@ export async function createAndActivateBatch(params: {
   const nowMs = Date.now();
 
   const wb = writeBatch(db);
-  const batchRef = doc(db, 'chitSchemes', scheme.id, 'batches', batchId);
+  const batchRef = adminDoc('chitSchemes', scheme.id, 'batches', batchId);
 
   wb.set(batchRef, {
     id: batchId,
@@ -496,8 +550,7 @@ export async function createAndActivateBatch(params: {
       };
     }
 
-    const memberRef = doc(
-      db!,
+    const memberRef = adminDoc(
       'chitSchemes',
       scheme.id,
       'batches',
@@ -525,13 +578,14 @@ export async function createAndActivateBatch(params: {
       updatedAt: serverTimestamp(),
     });
 
-    const regAuditRef = doc(collection(db!, 'auditLogs'));
+    const regAuditRef = doc(adminCollection('auditLogs'));
     wb.set(regAuditRef, {
       transactionType: 'MEMBER_REGISTRATION',
       schemeId: scheme.id,
       schemeName: scheme.name,
       batchId,
       batchNumber,
+      batchCode: cleanCode,
       memberId,
       memberName: m.fullName.trim(),
       remarks: `Registered slot #${slotNumber} (${mobile})`,
@@ -541,7 +595,7 @@ export async function createAndActivateBatch(params: {
     });
   });
 
-  wb.update(doc(db, 'chitSchemes', scheme.id), {
+  wb.update(adminDoc('chitSchemes', scheme.id), {
     totalBatches: increment(1),
     ...(isFullBatch ? { activeBatches: increment(1) } : {}),
     totalMembers: increment(members.length),
@@ -549,7 +603,7 @@ export async function createAndActivateBatch(params: {
     updatedAt: serverTimestamp(),
   });
 
-  wb.set(doc(collection(db, 'auditLogs')), {
+  wb.set(doc(adminCollection('auditLogs')), {
     transactionType: 'BATCH_CREATION',
     schemeId: scheme.id,
     schemeName: scheme.name,
@@ -563,7 +617,7 @@ export async function createAndActivateBatch(params: {
   });
 
   if (isFullBatch) {
-    wb.set(doc(collection(db, 'auditLogs')), {
+    wb.set(doc(adminCollection('auditLogs')), {
       transactionType: 'BATCH_ACTIVATION',
       schemeId: scheme.id,
       schemeName: scheme.name,
@@ -588,7 +642,7 @@ export async function updateBatchCurrentMonth(
 ): Promise<void> {
   if (!db) return;
   if (month < 1 || month > MONTHS_PER_CYCLE) return;
-  await updateDoc(doc(db, 'chitSchemes', schemeId, 'batches', batchId), {
+  await updateDoc(adminDoc('chitSchemes', schemeId, 'batches', batchId), {
     currentMonth: month,
     updatedAt: serverTimestamp(),
   });
@@ -609,8 +663,7 @@ export async function updateMemberInfo(params: {
 }): Promise<void> {
   if (!db) throw new Error('Firestore not initialized');
   const mobile = normalizeIndianMobile(params.mobileNumber);
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     params.schemeId,
     'batches',
@@ -625,7 +678,7 @@ export async function updateMemberInfo(params: {
     mobileNumber: mobile,
     updatedAt: serverTimestamp(),
   });
-  wb.set(doc(collection(db, 'auditLogs')), {
+  wb.set(doc(adminCollection('auditLogs')), {
     transactionType: 'MEMBER_UPDATE',
     schemeId: params.schemeId,
     schemeName: params.schemeName,
@@ -656,12 +709,12 @@ export async function completeBatch(params: {
     throw new Error('Completion confirmation remarks are required.');
   }
 
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
-  const schemeRef = doc(db, 'chitSchemes', schemeId);
-  const completedRef = doc(db, 'completedChits', batchId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
+  const schemeRef = adminDoc('chitSchemes', schemeId);
+  const completedRef = adminDoc('completedChits', batchId);
 
   const membersSnap = await getDocs(
-    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
+    adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members')
   );
   const membersData = membersSnap.docs.map((d) => d.data() as ChitMember);
 
@@ -695,12 +748,13 @@ export async function completeBatch(params: {
       membersSnapshot: membersData,
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: 'BATCH_COMPLETION',
       schemeId,
       schemeName: batchData.schemeName,
       batchId,
       batchNumber: batchData.batchNumber,
+      batchCode: batchData.batchCode ?? batchId,
       amount: batchData.totalCollected,
       previousValue: batchData.status,
       newValue: 'Completed',
@@ -710,9 +764,9 @@ export async function completeBatch(params: {
       timestamp: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'notifications')), {
-      title: `Batch #${batchData.batchNumber} Completed`,
-      message: `${batchData.schemeName} Batch #${batchData.batchNumber} has been marked completed and archived.`,
+    tx.set(doc(adminCollection('notifications')), {
+      title: `${batchData.batchCode ?? `Batch #${batchData.batchNumber}`} Completed`,
+      message: `${batchData.schemeName} ${batchData.batchCode ?? `Batch #${batchData.batchNumber}`} has been marked completed and archived.`,
       category: 'COMPLETED_BATCH',
       schemeId,
       batchId,
@@ -728,21 +782,12 @@ export async function getAllPaymentsForBatch(
 ): Promise<PaymentRecord[]> {
   if (!db) return [];
   const membersSnap = await getDocs(
-    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
+    adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members')
   );
   const all: PaymentRecord[] = [];
   for (const mDoc of membersSnap.docs) {
     const pSnap = await getDocs(
-      collection(
-        db,
-        'chitSchemes',
-        schemeId,
-        'batches',
-        batchId,
-        'members',
-        mDoc.id,
-        'payments'
-      )
+      adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members', mDoc.id, 'payments')
     );
     pSnap.docs.forEach((p) => all.push({ id: p.id, ...p.data() } as PaymentRecord));
   }
@@ -758,18 +803,28 @@ export async function ensureAdminDocExists(uid: string, email: string, name: str
   );
 }
 
+/**
+ * Fetches all members belonging strictly to the signed-in admin.
+ */
 export async function fetchActiveBatchMembersSummary(): Promise<ChitMember[]> {
   if (!db) return [];
-  const snap = await getDocs(query(collectionGroup(db, 'members')));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChitMember);
+  const all: ChitMember[] = [];
+  const schemesSnap = await getDocs(adminCollection('chitSchemes'));
+  for (const sDoc of schemesSnap.docs) {
+    const batchesSnap = await getDocs(adminCollection('chitSchemes', sDoc.id, 'batches'));
+    for (const bDoc of batchesSnap.docs) {
+      const mSnap = await getDocs(
+        adminCollection('chitSchemes', sDoc.id, 'batches', bDoc.id, 'members')
+      );
+      mSnap.docs.forEach((d) => all.push({ id: d.id, ...d.data() } as ChitMember));
+    }
+  }
+  return all;
 }
 
 export async function queryRecentAuditLogsByBatch(batchId: string): Promise<AuditLogEvent[]> {
   if (!db) return [];
-  const q = query(
-    collection(db, 'auditLogs'),
-    where('batchId', '==', batchId)
-  );
+  const q = query(adminCollection('auditLogs'), where('batchId', '==', batchId));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AuditLogEvent);
 }
@@ -786,7 +841,7 @@ export async function deleteChitBatch(params: {
   if (!db) throw new Error('Firestore not initialized');
   const { schemeId, schemeName, batchId, batchLabel, reason, adminUid, adminEmail } = params;
 
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
   const batchSnap = await getDoc(batchRef);
   if (!batchSnap.exists()) {
     throw new Error('Batch not found.');
@@ -797,15 +852,14 @@ export async function deleteChitBatch(params: {
   }
 
   const membersSnap = await getDocs(
-    collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members')
+    adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members')
   );
 
-  // Collect all subcollection refs to delete
   const refsToDelete = [];
   for (const mDoc of membersSnap.docs) {
     for (const sub of ['payments', 'distributionRequests', 'distributions'] as const) {
       const subSnap = await getDocs(
-        collection(db, 'chitSchemes', schemeId, 'batches', batchId, 'members', mDoc.id, sub)
+        adminCollection('chitSchemes', schemeId, 'batches', batchId, 'members', mDoc.id, sub)
       );
       subSnap.docs.forEach((d) => refsToDelete.push(d.ref));
     }
@@ -813,7 +867,6 @@ export async function deleteChitBatch(params: {
   }
   refsToDelete.push(batchRef);
 
-  // Commit deletions in chunks of 450 to stay safely under Firestore's 500-op batch limit
   const CHUNK_SIZE = 450;
   for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
     const wb = writeBatch(db);
@@ -824,16 +877,15 @@ export async function deleteChitBatch(params: {
     await wb.commit();
   }
 
-  // Update scheme counters and record immutable audit log
   const metaBatch = writeBatch(db);
-  metaBatch.update(doc(db, 'chitSchemes', schemeId), {
+  metaBatch.update(adminDoc('chitSchemes', schemeId), {
     totalBatches: increment(-1),
     ...(batchData.status === 'Active' ? { activeBatches: increment(-1) } : {}),
     totalMembers: increment(-(batchData.membersCount || membersSnap.size)),
     totalCollected: increment(-(batchData.totalCollected || 0)),
     updatedAt: serverTimestamp(),
   });
-  metaBatch.set(doc(collection(db, 'auditLogs')), {
+  metaBatch.set(doc(adminCollection('auditLogs')), {
     transactionType: 'BATCH_DELETION',
     schemeId,
     schemeName,

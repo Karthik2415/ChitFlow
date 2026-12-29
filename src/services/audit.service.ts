@@ -1,13 +1,12 @@
 import {
   addDoc,
-  collection,
-  doc,
   serverTimestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import type { AppNotification, TransactionType } from '../types/chit';
+import { adminCollection, adminDoc } from './tenant';
 
 export interface CreateAuditInput {
   transactionType: TransactionType;
@@ -28,7 +27,7 @@ export interface CreateAuditInput {
 
 export async function createAuditLog(input: CreateAuditInput): Promise<string> {
   if (!db) throw new Error('Firestore not initialized');
-  const ref = await addDoc(collection(db, 'auditLogs'), {
+  const ref = await addDoc(adminCollection('auditLogs'), {
     ...input,
     timestamp: serverTimestamp(),
   });
@@ -48,7 +47,7 @@ export async function createNotification(
   input: CreateNotificationInput
 ): Promise<string> {
   if (!db) throw new Error('Firestore not initialized');
-  const ref = await addDoc(collection(db, 'notifications'), {
+  const ref = await addDoc(adminCollection('notifications'), {
     ...input,
     read: false,
     createdAt: serverTimestamp(),
@@ -58,15 +57,14 @@ export async function createNotification(
 
 export async function markNotificationRead(notificationId: string): Promise<void> {
   if (!db) return;
-  await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+  await updateDoc(adminDoc('notifications', notificationId), { read: true });
 }
 
 export async function markAllNotificationsRead(ids: string[]): Promise<void> {
   if (!db || ids.length === 0) return;
   const batch = writeBatch(db);
   for (const id of ids) {
-    batch.update(doc(db, 'notifications', id), { read: true });
+    batch.update(adminDoc('notifications', id), { read: true });
   }
   await batch.commit();
 }
-

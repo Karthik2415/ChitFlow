@@ -1,5 +1,4 @@
 import {
-  collection,
   doc,
   getDocs,
   increment,
@@ -10,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import type { ChitBatch, ChitMember } from '../types/chit';
+import { adminCollection, adminDoc } from './tenant';
 
 export async function requestChitPayment(params: {
   schemeId: string;
@@ -35,8 +35,7 @@ export async function requestChitPayment(params: {
     adminEmail,
   } = params;
 
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     schemeId,
     'batches',
@@ -44,10 +43,9 @@ export async function requestChitPayment(params: {
     'members',
     memberId
   );
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
   const reqRef = doc(
-    collection(
-      db,
+    adminCollection(
       'chitSchemes',
       schemeId,
       'batches',
@@ -104,7 +102,7 @@ export async function requestChitPayment(params: {
       updatedAt: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: 'ASKED_FOR_PAYMENT',
       schemeId,
       schemeName,
@@ -121,7 +119,7 @@ export async function requestChitPayment(params: {
       timestamp: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'notifications')), {
+    tx.set(doc(adminCollection('notifications')), {
       title: 'Asked for Payment',
       message: `${memberData.fullName} requested chit payout in Month ${monthNumber} (${schemeName} Batch #${batchNumber}).`,
       category: 'ASKED_FOR_PAYMENT',
@@ -160,8 +158,7 @@ export async function cancelChitPaymentRequest(params: {
     throw new Error('Cancellation reason is required.');
   }
 
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     schemeId,
     'batches',
@@ -169,8 +166,7 @@ export async function cancelChitPaymentRequest(params: {
     'members',
     memberId
   );
-  const reqCol = collection(
-    db,
+  const reqCol = adminCollection(
     'chitSchemes',
     schemeId,
     'batches',
@@ -204,7 +200,7 @@ export async function cancelChitPaymentRequest(params: {
       updatedAt: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: 'REQUEST_CANCELLATION',
       schemeId,
       schemeName,
@@ -257,8 +253,7 @@ export async function markChitDone(params: {
     throw new Error('Actual distribution amount must be a positive whole rupee amount.');
   }
 
-  const memberRef = doc(
-    db,
+  const memberRef = adminDoc(
     'chitSchemes',
     schemeId,
     'batches',
@@ -266,10 +261,9 @@ export async function markChitDone(params: {
     'members',
     memberId
   );
-  const batchRef = doc(db, 'chitSchemes', schemeId, 'batches', batchId);
+  const batchRef = adminDoc('chitSchemes', schemeId, 'batches', batchId);
   const distRef = doc(
-    collection(
-      db,
+    adminCollection(
       'chitSchemes',
       schemeId,
       'batches',
@@ -280,8 +274,7 @@ export async function markChitDone(params: {
     )
   );
 
-  const reqCol = collection(
-    db,
+  const reqCol = adminCollection(
     'chitSchemes',
     schemeId,
     'batches',
@@ -366,7 +359,7 @@ export async function markChitDone(params: {
       updatedAt: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'auditLogs')), {
+    tx.set(doc(adminCollection('auditLogs')), {
       transactionType: 'CHIT_DISTRIBUTION',
       schemeId,
       schemeName,
@@ -386,7 +379,7 @@ export async function markChitDone(params: {
       timestamp: serverTimestamp(),
     });
 
-    tx.set(doc(collection(db!, 'notifications')), {
+    tx.set(doc(adminCollection('notifications')), {
       title: 'Chit Distribution Completed',
       message: `${memberData.fullName} received ₹${actualAmount.toLocaleString('en-IN')} in Month ${distributionMonth} (${schemeName} Batch #${batchNumber}).`,
       category: 'COMPLETED_DISTRIBUTION',

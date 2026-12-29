@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ToastProvider } from './hooks/useToast';
 import { LoadingState } from './components/common/StateViews';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { AppLockScreen } from './components/common/AppLockScreen';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Schemes } from './pages/Schemes';
@@ -17,7 +18,7 @@ import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 
 function RequireAdmin({ children }: { children: ReactNode }) {
-  const { admin, loading } = useAuth();
+  const { admin, loading, isAppLocked } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -27,6 +28,9 @@ function RequireAdmin({ children }: { children: ReactNode }) {
   }
   if (!admin) {
     return <Navigate to="/login" replace />;
+  }
+  if (isAppLocked) {
+    return <AppLockScreen />;
   }
   return <>{children}</>;
 }
