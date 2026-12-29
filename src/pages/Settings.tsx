@@ -209,8 +209,7 @@ export function Settings() {
             <section className="cf-card">
               <p className="eyebrow-label mb-2">SESSION</p>
               <p className="text-[13px] text-[#435c77] mb-4">
-                Your session is persisted securely with Firebase Authentication. All
-                timestamps are formatted in <strong>Asia/Kolkata (IST)</strong>.
+                Your session is persisted securely with Firebase Authentication.
               </p>
               <button
                 type="button"

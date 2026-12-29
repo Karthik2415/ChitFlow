@@ -174,7 +174,7 @@ export function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[2px] text-white/75 mb-1">
-              {todayDisplay} • ASIA/KOLKATA
+              {todayDisplay}
             </p>
             <h2 className="text-[22px] sm:text-[26px] font-extrabold leading-tight">
               Welcome back, {admin?.displayName?.split(' ')[0] ?? 'Admin'}!

@@ -104,7 +104,6 @@ export function Login() {
 
         <div className="mt-6 pt-5 border-t border-[#e5ebf2] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[12px] text-[#71839a]">
           <span>Protected by Firebase Auth &amp; Admin Allowlist</span>
-          <span className="font-semibold text-[#17395d]">IST (Asia/Kolkata)</span>
         </div>
       </motion.div>
     </div>

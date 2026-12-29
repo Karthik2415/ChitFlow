@@ -179,7 +179,7 @@ export function Reports() {
         'Distribution Month',
         'Reference Amount',
         'Actual Amount',
-        'Distribution Timestamp (IST)',
+        'Distribution Timestamp',
       ],
       rows
     );
@@ -204,7 +204,7 @@ export function Reports() {
         'Batch Number',
         'Chit Value',
         'Start Date',
-        'Completion Date (IST)',
+        'Completion Date',
         'Members',
         'Total Collected',
         'Total Distributed',
@@ -233,7 +233,7 @@ export function Reports() {
       'chitflow-transaction-report.csv',
       [
         'Transaction ID',
-        'Timestamp (IST)',
+        'Timestamp',
         'Type',
         'Scheme',
         'Batch',
